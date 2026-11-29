@@ -463,11 +463,22 @@ resultat.innerHTML = "";
 graphique.innerHTML = "";
 
 try{
-const reponse = await fetch(
-"https://services.data.shom.fr/maregraphie/observation/json/250",
-{cache:"no-store"}
-);
-if(!reponse.ok) throw new Error("Service indisponible");
+const fin = new Date();
+const debut = new Date(fin.getTime() - 3 * 3600000);
+
+const format = d => d.toISOString().slice(0,19) + "Z";
+
+const url =
+"https://services.data.shom.fr/maregraphie/observation/json/250" +
+"?sources=1" +
+"&dtStart=" + encodeURIComponent(format(debut)) +
+"&dtEnd=" + encodeURIComponent(format(fin));
+
+const reponse = await fetch(url);
+
+if (!reponse.ok) {
+  throw new Error("HTTP " + reponse.status);
+}
 
 const json = await reponse.json();
 const mesures = (json.data || [])
