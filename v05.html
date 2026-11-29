@@ -600,8 +600,8 @@ Dernières observations disponibles
 }
 
 }catch(e){
-etat.textContent =
-"Mesures SHOM temporairement indisponibles.";
+etat.textContent = "Erreur SHOM : " + e.message;
+graphique.style.display = "none";
 }finally{
 bouton.disabled = false;
 }
