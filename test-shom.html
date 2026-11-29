@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ça Mord ? - Test SHOM</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #edf5f7;
+  color: #173c4b;
+  padding: 20px;
+}
+main {
+  max-width: 650px;
+  margin: auto;
+  background: white;
+  padding: 25px;
+  border-radius: 20px;
+}
+button {
+  background: #087f8c;
+  color: white;
+  border: none;
+  padding: 15px;
+  border-radius: 10px;
+  width: 100%;
+  font-size: 16px;
+  cursor: pointer;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+</style>
+</head>
+<body>
+<main>
+<h1>🎣 Ça Mord ?</h1>
+<h2>Test SHOM - Sète</h2>
+
+<button onclick="tester()">
+Tester la connexion au SHOM
+</button>
+
+<p id="statut">En attente du test.</p>
+<pre id="resultat"></pre>
+</main>
+
+<script>
+async function tester() {
+  const statut = document.getElementById("statut");
+  const resultat = document.getElementById("resultat");
+
+  statut.textContent = "Connexion en cours...";
+  resultat.textContent = "";
+
+  const fin = new Date();
+  const debut = new Date(fin.getTime() - 3 * 3600000);
+
+  const format = d => d.toISOString().slice(0,19) + "Z";
+
+  const url =
+    "https://services.data.shom.fr/maregraphie/observation/json/250" +
+    "?sources=1" +
+    "&dtStart=" + encodeURIComponent(format(debut)) +
+    "&dtEnd=" + encodeURIComponent(format(fin));
+
+  try {
+    const reponse = await fetch(url);
+
+    if (!reponse.ok) {
+      throw new Error("HTTP " + reponse.status);
+    }
+
+    const json = await reponse.json();
+    const mesures = Array.isArray(json.data)
+      ? json.data : [];
+
+    if (!mesures.length) {
+      statut.textContent =
+        "Connexion réussie, mais aucune mesure reçue.";
+      resultat.textContent = JSON.stringify(json, null, 2);
+      return;
+    }
+
+    statut.textContent =
+      "✅ Connexion réussie ! " +
+      mesures.length + " mesures reçues.";
+
+    resultat.textContent =
+      "Premières mesures :\n" +
+      JSON.stringify(mesures.slice(0, 3), null, 2) +
+      "\n\nDernières mesures :\n" +
+      JSON.stringify(mesures.slice(-5), null, 2);
+
+  } catch (erreur) {
+    statut.textContent = "❌ Échec de la connexion.";
+    resultat.textContent = erreur.message;
+  }
+}
+</script>
+</body>
+</html>
