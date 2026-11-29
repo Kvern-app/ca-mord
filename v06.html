@@ -164,10 +164,33 @@ function dateFR(d){
  });
 }
 
-function secteurRapideChoisir(nom){
+async function secteurRapideChoisir(nom){
  if(!nom)return;
  $("ville").value=nom;
- chercher();
+ $("lieux").replaceChildren();
+ $("analyse").disabled=true;
+ $("statut").textContent="Recherche...";
+ try{
+  const d=await json(
+   "https://geocoding-api.open-meteo.com/v1/search?count=100&language=fr&countryCode=FR&name="+encodeURIComponent(nom)
+  );
+  const lieux=(d.results||[]).filter(
+   x=>x.country_code==="FR"&&x.admin1==="Occitanie"&&
+   (x.name===nom||(nom==="Carnon"&&x.name==="Carnon-Plage"))
+  );
+  if(!lieux.length)throw Error("Secteur introuvable");
+  for(const x of lieux){
+   $("lieux").add(new Option(
+    x.name+" — Occitanie — France",
+    JSON.stringify([x.latitude,x.longitude])
+   ));
+  }
+  choisir();
+  $("analyse").disabled=false;
+  $("statut").textContent="Lieu sélectionné.";
+ }catch(e){
+  $("statut").textContent=e.message;
+ }
 }
 
 async function chercher(){
