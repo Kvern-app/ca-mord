@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ça Mord ?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef5f7;color:#173c4b;font-family:Arial,sans-serif}
+header{background:#073b4c;color:white;padding:30px 20px;text-align:center}
+h1{font-size:36px;margin:0}
+main{max-width:760px;margin:auto;padding:16px}
+section{background:white;border-radius:16px;padding:20px;margin-bottom:16px}
+input,button,select{width:100%;padding:13px;margin:6px 0;border-radius:10px;font-size:16px}
+input,select{border:1px solid #b5cbd2}
+button{background:#087f8c;color:white;border:0;cursor:pointer}
+p{line-height:1.6}
+small{color:#607d8b}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
+</head>
+<body>
+<header>
+<h1>🎣 Ça Mord ?</h1>
+<p>Préparez votre prochaine sortie de pêche</p>
+</header>
+<main>
+<section>
+<h2>📍 Votre lieu de pêche</h2>
+<input id="ville" placeholder="Rechercher une commune">
+<button onclick="chercher()">Rechercher</button>
+<select id="lieux" aria-label="Résultats"></select>
+<label>Latitude</label>
+<input id="lat" type="number" step="any" value="43.5297">
+<label>Longitude</label>
+<input id="lon" type="number" step="any" value="3.9304">
+<button onclick="analyser()">Analyser les conditions</button>
+<p id="statut" role="status"></p>
+</section>
+<section>
+<h2>📅 Prévisions sur 7 jours</h2>
+<select id="jour" onchange="afficher()"></select>
+</section>
+<section>
+<h2>🌤️ Météorologie</h2>
+<div id="meteo">En attente d'analyse.</div>
+</section>
+<section>
+<h2>🌊 Conditions marines</h2>
+<div id="mer">En attente d'analyse.</div>
+</section>
+<section>
+<h2>🌙 Soleil et Lune</h2>
+<div id="lune">En attente d'analyse.</div>
+</section>
+<section>
+<small>Version expérimentale 0.1 — Données Open-Meteo et calculs SunCalc. Usage non commercial. Les données marines ne décrivent pas précisément les étangs et les canaux. Ne pas utiliser pour la navigation. Aucune garantie de capture.</small>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let M=null,O=null,latitude,longitude;
+async function json(url){
+ const r=await fetch(url);
+ if(!r.ok)throw Error("Données indisponibles");
+ return r.json();
+}
+async function chercher(){
+ try{
+ const d=await json("https://geocoding-api.open-meteo.com/v1/search?count=10&language=fr&name="+encodeURIComponent($("ville").value));
+ $("lieux").replaceChildren();
+ for(const x of d.results||[]){
+ const o=new Option([x.name,x.admin1,x.country].filter(Boolean).join(" — "),JSON.stringify([x.latitude,x.longitude]));
+ $("lieux").add(o);
+ }
+ if(!$("lieux").options.length)throw Error("Commune introuvable");
+ choisir();
+ }catch(e){$("statut").textContent=e.message}
+}
+function choisir(){
+ if(!$("lieux").value)return;
+ const [a,b]=JSON.parse($("lieux").value);
+ $("lat").value=a;$("lon").value=b;
+}
+$("lieux").onchange=choisir;
+async function analyser(){
+ latitude=Number($("lat").value);
+ longitude=Number($("lon").value);
+ if(!$("lat").value||!$("lon").value||Math.abs(latitude)>90||Math.abs(longitude)>180){
+ $("statut").textContent="Coordonnées invalides.";return;
+ }
+ $("statut").textContent="Récupération des prévisions...";
+ const q="latitude="+latitude+"&longitude="+longitude+"&timezone=auto&forecast_days=7";
+ const r=await Promise.allSettled([
+ json("https://api.open-meteo.com/v1/forecast?"+q+"&hourly=temperature_2m,precipitation_probability,pressure_msl,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=sunrise,sunset"),
+ json("https://marine-api.open-meteo.com/v1/marine?"+q+"&hourly=wave_height,wave_direction,sea_surface_temperature,sea_level_height_msl,ocean_current_velocity,ocean_current_direction")
+ ]);
+ M=r[0].status==="fulfilled"?r[0].value:null;
+ O=r[1].status==="fulfilled"?r[1].value:null;
+ $("jour").replaceChildren();
+ const dates=M?.daily?.time||[...new Set((O?.hourly?.time||[]).map(t=>t.slice(0,10)))];
+ for(const d of dates)$("jour").add(new Option(d,d));
+ $("statut").textContent=dates.length?"Analyse terminée.":"Prévisions indisponibles.";
+ afficher();
+}
+function distance(d){
+ const rad=Math.PI/180;
+ const a=Math.sin((d.latitude-latitude)*rad/2)**2+
+ Math.cos(latitude*rad)*Math.cos(d.latitude*rad)*
+ Math.sin((d.longitude-longitude)*rad/2)**2;
+ return (6371*2*Math.asin(Math.sqrt(Math.min(1,a)))).toFixed(1);
+}
+function afficher(){
+ const date=$("jour").value;
+ const heure=date+"T12:00";
+ function bloc(d,vars){
+ if(!d?.hourly)return "Données indisponibles.";
+ const i=d.hourly.time.indexOf(heure);
+ if(i<0)return "Prévision indisponible.";
+ return "<p>Prévision à 12 h (heure locale)</p>"+vars.map(([k,n])=>{
+ const v=d.hourly[k]?.[i];
+ return "<p>"+n+" : <strong>"+(v==null?"Indisponible":v+" "+(d.hourly_units[k]||""))+"</strong></p>";
+ }).join("")+"<small>Point du modèle à "+distance(d)+" km du lieu demandé.</small>";
+ }
+ $("meteo").innerHTML=bloc(M,[
+ ["temperature_2m","Température"],
+ ["wind_speed_10m","Vent"],
+ ["wind_direction_10m","Direction du vent"],
+ ["wind_gusts_10m","Rafales"],
+ ["pressure_msl","Pression"],
+ ["cloud_cover","Nuages"],
+ ["precipitation_probability","Risque de pluie"],
+ ["visibility","Visibilité"]
+ ]);
+ $("mer").innerHTML=bloc(O,[
+ ["sea_surface_temperature","Température de l'eau"],
+ ["wave_height","Hauteur des vagues"],
+ ["wave_direction","Direction des vagues"],
+ ["ocean_current_velocity","Vitesse du courant"],
+ ["ocean_current_direction","Direction du courant"],
+ ["sea_level_height_msl","Niveau de la mer"]
+ ]);
+ if(!date||!window.SunCalc){
+ $("lune").textContent="Calcul astronomique indisponible.";return;
+ }
+ const zone=M?.timezone||O?.timezone||"UTC";
+ const f=new Intl.DateTimeFormat("fr-FR",{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+ const dayFormat=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"});
+ const debut=new Date(date+"T00:00:00Z");
+ const instant=new Date(debut.getTime()+12*3600000);
+ const l=SunCalc.getMoonIllumination(instant);
+ const phases=["Nouvelle lune","Premier croissant","Premier quartier","Gibbeuse croissante","Pleine lune","Gibbeuse décroissante","Dernier quartier","Dernier croissant"];
+ const evenements={rise:[],set:[]};
+ for(let j=-1;j<=1;j++){
+ const t=new Date(debut.getTime()+j*86400000);
+ const h=SunCalc.getMoonTimes(t,latitude,longitude,true);
+ for(const k of ["rise","set"]){
+ if(h[k]&&dayFormat.format(h[k])===date)evenements[k].push(f.format(h[k]));
+ }
+ }
+ const i=M?.daily?.time.indexOf(date)??-1;
+ $("lune").innerHTML=
+ "<p>Phase : <strong>"+phases[Math.round(l.phase*8)%8]+"</strong></p>"+
+ "<p>Illumination : "+Math.round(l.fraction*100)+" %</p>"+
+ "<p>Lever de la Lune : "+(evenements.rise.join(", ")||"Non disponible ce jour")+"</p>"+
+ "<p>Coucher de la Lune : "+(evenements.set.join(", ")||"Non disponible ce jour")+"</p>"+
+ "<p>Lever du soleil : "+(M?.daily?.sunrise?.[i]?.slice(11)||"Indisponible")+"</p>"+
+ "<p>Coucher du soleil : "+(M?.daily?.sunset?.[i]?.slice(11)||"Indisponible")+"</p>";
+}
+</script>
+</body>
+</html>
