@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ça Mord ? — 0.4</title>
+<title>Ça Mord ? — 0.5</title>
 <meta name="theme-color" content="#073b4c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
@@ -45,7 +45,7 @@ footer{text-align:center;padding:15px}
 </head>
 <body>
 <header>
-<span class="badge">VERSION EXPÉRIMENTALE 0.4</span>
+<span class="badge">VERSION EXPÉRIMENTALE 0.5</span>
 <h1>🎣 Ça Mord ?</h1>
 <p>Préparez votre prochaine sortie de pêche</p>
 </header>
@@ -118,7 +118,7 @@ footer{text-align:center;padding:15px}
 
 <section>
 <small>
-Version expérimentale 0.4 — Données Open-Meteo et calculs SunCalc.
+Version expérimentale 0.5 — Données Open-Meteo et calculs SunCalc.
 Usage non commercial.<br>Aucun compte ni carnet de pêche. Les coordonnées du lieu choisi et les recherches de communes sont transmises à Open-Meteo pour obtenir les prévisions. Le site charge également SunCalc depuis jsDelivr.
 L'indice est une estimation non validée scientifiquement.
 Les données marines ne décrivent pas précisément les étangs et les canaux.
@@ -461,6 +461,7 @@ bouton.disabled = true;
 etat.textContent = "Chargement des mesures...";
 resultat.innerHTML = "";
 graphique.innerHTML = "";
+graphique.style.display = "";
 
 try{
 const fin = new Date();
@@ -505,11 +506,11 @@ x => x.t >= derniere.t-3*3600000
 const moyenne = a =>
 a.reduce((s,x)=>s+x.v,0)/a.length;
 
-const fin = recentes.filter(
+const mesuresFin = recentes.filter(
 x => x.t >= derniere.t-10*60000
 );
 
-const debut = recentes.filter(
+const mesuresDebut = recentes.filter(
 x => x.t >= derniere.t-70*60000 &&
 x.t <= derniere.t-50*60000
 );
@@ -518,8 +519,8 @@ let tendance = "Indéterminée";
 let couleur = "#607d8b";
 let variation = "Indisponible";
 
-if(debut.length >= 3 && fin.length >= 3){
-const delta = moyenne(fin)-moyenne(debut);
+if(mesuresDebut.length >= 3 && mesuresFin.length >= 3){
+const delta = moyenne(mesuresFin)-moyenne(mesuresDebut);
 variation = (delta*100).toFixed(1)+" cm";
 
 if(delta > 0.02){
