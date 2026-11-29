@@ -185,11 +185,14 @@ async function secteurRapideChoisir(nom){
     JSON.stringify([x.latitude,x.longitude])
    ));
   }
-  choisir();
-  $("analyse").disabled=false;
+    choisir();
   $("statut").textContent="Lieu sélectionné.";
  }catch(e){
-  $("statut").textContent=e.message;
+  $("lat").value="";
+  $("lon").value="";
+  $("statut").textContent="Recherche impossible. Réessayez.";
+ }finally{
+  $("analyse").disabled=false;
  }
 }
 
