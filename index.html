@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ça Mord ? — 0.8</title>
+<title>Ça Mord ? — 0.9.2</title>
 <meta name="theme-color" content="#073b4c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
@@ -49,7 +49,7 @@ footer{text-align:center;padding:15px}
 </head>
 <body>
 <header>
-<span class="badge">VERSION EXPÉRIMENTALE 0.8</span>
+<span class="badge">VERSION EXPÉRIMENTALE 0.9.2</span>
 <h1>🎣 Ça Mord ?</h1>
 <p>Préparez votre prochaine sortie de pêche</p>
 </header>
@@ -124,6 +124,7 @@ footer{text-align:center;padding:15px}
 <div id="lune">En attente d'analyse.</div>
 </section>
 
+<section><h2>📈 Évolution des conditions</h2><small>Prévisions horaires du jour sélectionné. Touchez un graphique pour consulter une heure.</small><div id="courbes">En attente d’analyse.</div></section>
 <section>
 <h2>📊 Prévisions heure par heure</h2>
 <div class="scroll" id="heures">En attente d'analyse.</div>
@@ -132,7 +133,7 @@ footer{text-align:center;padding:15px}
 
 <section>
 <small>
-Version expérimentale 0.8 — Données Open-Meteo et calculs SunCalc.
+Version expérimentale 0.9.2 — Données Open-Meteo et calculs SunCalc.
 Usage non commercial.<br>Aucun compte ni carnet de pêche. Les coordonnées du lieu choisi et les recherches de communes sont transmises à Open-Meteo pour obtenir les prévisions. Le site charge également SunCalc depuis jsDelivr et interroge le SHOM pour les observations de Sète.
 L'indice est une estimation non validée scientifiquement.
 Les données marines ne décrivent pas précisément les étangs et les canaux.
@@ -170,6 +171,7 @@ function dateFR(d){
 
 async function secteurRapideChoisir(nom){
  if(!nom)return;
+ effacerAnalyse("Sélectionnez le lieu puis lancez une analyse.");
  $("ville").value=nom;
  $("lieux").replaceChildren();
  $("analyse").disabled=true;
@@ -201,6 +203,8 @@ async function secteurRapideChoisir(nom){
 }
 
 async function chercher(){
+ effacerAnalyse("Sélectionnez le lieu puis lancez une analyse.");
+ $("lat").value=""; $("lon").value=""; $("lieux").replaceChildren();
  try{
  $("statut").textContent="Recherche...";
  const d=await json("https://geocoding-api.open-meteo.com/v1/search?count=10&language=fr&name="+encodeURIComponent($("ville").value));
@@ -219,6 +223,7 @@ async function chercher(){
 
 function choisir(){
  if(!$("lieux").value)return;
+ effacerAnalyse("Lieu sélectionné : lancez une analyse.");
  const [a,b]=JSON.parse($("lieux").value);
  $("lat").value=a;
  $("lon").value=b;
@@ -242,13 +247,20 @@ function localiser(){
  },{enableHighAccuracy:true,timeout:15000});
 }
 
+function effacerAnalyse(message){
+ M=null; O=null;
+ $("jour").replaceChildren();
+ for(const id of ["indice","creneaux","meteo","mer","lune","heures","courbes"]) $(id).textContent=message;
+}
 async function analyser(){
  if($("analyse").disabled)return;
+ effacerAnalyse("En attente des nouvelles prévisions.");
  latitude=Number($("lat").value);
  longitude=Number($("lon").value);
  if(!$("lat").value||!$("lon").value||
  !Number.isFinite(latitude)||!Number.isFinite(longitude)||
  Math.abs(latitude)>90||Math.abs(longitude)>180){
+ effacerAnalyse("Coordonnées invalides : aucune analyse disponible.");
  $("statut").textContent="Coordonnées invalides.";
  return;
  }
@@ -268,6 +280,7 @@ async function analyser(){
  $("statut").textContent=M&&O?"Analyse terminée.":dates.length?"Analyse partielle : certaines données sont indisponibles.":"Prévisions indisponibles.";
  afficher();
  }catch(e){
+ effacerAnalyse("Analyse indisponible.");
  $("statut").textContent="Erreur pendant l'analyse.";
  }finally{
  $("analyse").disabled=false;
@@ -360,13 +373,48 @@ function bloc(d,vars,t){
  return html+'</div><p><small>Point du modèle à '+distance(d).toFixed(1)+' km du lieu demandé.</small></p>';
 }
 
+function afficherCourbes(date){
+ const root=$("courbes"); root.replaceChildren();
+ const configs=[ [M, "Pression atmosphérique", "hPa", [["pressure_msl","Pression","#087f8c"]]], [M,"Vent et rafales","km/h",[["wind_speed_10m","Vent","#087f8c"],["wind_gusts_10m","Rafales","#c07832"]]], [O,"Niveau marin modélisé","m",[["sea_level_height_msl","Niveau marin","#087f8c"]]] ];
+ for(const [d,title,unit,series] of configs){
+ const box=document.createElement('div'); box.style.marginTop='22px'; root.append(box);
+ const h=document.createElement('h3'); h.textContent=title; box.append(h);
+ if(title.startsWith('Niveau')){
+ if($('milieu').value!=='mer'||!O){box.append('Données marines locales non exploitables.');continue;}
+ const note=document.createElement('p');note.className=distance(O)>5?'warning':'';
+ note.textContent='Point du modèle à '+distance(O).toFixed(1)+' km du lieu demandé.'+(distance(O)>5?' Prévision au large, non représentative du lieu exact et exclue de l’analyse locale.':'');box.append(note);
+ }
+ const times=(d?.hourly?.time||[]).filter(t=>t.startsWith(date));
+ const rows=times.map(t=>series.map(([k])=>valeur(d,k,t)));
+ const vals=rows.flat().filter(Number.isFinite);
+ if(!vals.length){box.append('Données indisponibles.');continue;}
+ let lo=Math.min(...vals),hi=Math.max(...vals); const pad=Math.max((hi-lo)*.12,unit==='m'?.02:1);lo-=pad;hi+=pad;if(unit==='km/h'){lo=Math.max(0,lo);hi=Math.max(lo+1,hi);}
+ const x=i=>48+284*i/Math.max(1,times.length-1), y=v=>145-120*(v-lo)/(hi-lo);
+ const legend=document.createElement('div');legend.style.cssText='display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:8px 0';for(const [,label,color] of series){const item=document.createElement('span');item.style.color=color;item.textContent='━ '+label+' ('+unit+')';legend.append(item);}box.append(legend);
+ let svg='<svg viewBox="0 0 360 180" style="width:100%;display:block;touch-action:pan-y" role="img" aria-label="'+title+'">';
+ svg+=`<text x="5" y="12" font-size="10" fill="#607d8b">${unit}</text>`;
+ for(let j=0;j<4;j++){const v=lo+(hi-lo)*j/3, yy=y(v);svg+=`<line x1="48" x2="332" y1="${yy}" y2="${yy}" stroke="#dce6e8"/><text x="43" y="${yy+4}" text-anchor="end" font-size="10" fill="#607d8b">${v.toFixed(unit==='m'?2:1)}</text>`;}
+ times.forEach((t,i)=>{if(i%6===0||i===times.length-1)svg+=`<text x="${x(i)}" y="165" text-anchor="middle" font-size="10" fill="#607d8b">${t.slice(11,16)}</text>`;});
+ series.forEach(([k,label,color],j)=>{let path='',active=false;rows.forEach((r,i)=>{if(!Number.isFinite(r[j])){active=false;return;}path+=(active?' L':' M')+x(i)+' '+y(r[j]);active=true;});svg+=`<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`;});
+ svg+='<line class="cursor" x1="48" x2="48" y1="20" y2="145" stroke="#607d8b" stroke-dasharray="3 3"/></svg>';
+ const graph=document.createElement('div');graph.innerHTML=svg;box.append(graph);
+ const info=document.createElement('small');box.append(info);
+ const select=document.createElement('input');select.type='range';select.min=0;select.max=times.length-1;select.value=0;select.setAttribute('aria-label','Heure — '+title);box.append(select);
+ function update(i){select.value=i;const line=graph.querySelector('.cursor');line.setAttribute('x1',x(i));line.setAttribute('x2',x(i));info.textContent=times[i].slice(11,16)+' — '+series.map(([k,l],j)=>l+' : '+(Number.isFinite(rows[i][j])?rows[i][j]+' '+unit:'—')).join(' · ');}
+ select.addEventListener('input',()=>update(Number(select.value)));graph.querySelector('svg').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();update(Math.max(0,Math.min(times.length-1,Math.round(((e.clientX-r.left)/r.width*360-48)/284*(times.length-1)))));});update(0);
+ if(title.startsWith('Niveau')){const note=document.createElement('small');note.textContent='Prévision du niveau marin par rapport au niveau moyen, pas une marée officielle ni une mesure du SHOM.';box.append(note);}
+ }
+}
+
 function afficher(){
  const date=$("jour").value;
  if(!date){
+ $("courbes").textContent="Données indisponibles.";
  for(const id of ["indice","creneaux","meteo","mer","lune","heures"])
  $(id).textContent="Données indisponibles.";
  return;
  }
+ afficherCourbes(date);
  const heure=date+"T12:00";
  const milieu=$("milieu").value;
  const poisson=$("poisson").value;
