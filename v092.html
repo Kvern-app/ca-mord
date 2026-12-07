@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ça Mord ? — 0.9.2</title>
+<meta name="theme-color" content="#073b4c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script src="https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf5f7;color:#173c4b;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif}
+header{background:linear-gradient(135deg,#062e40,#087f8c);color:white;padding:36px 20px;text-align:center}
+h1{font-size:38px;margin:0}
+header p{margin:12px 0}
+h2{font-size:21px;margin-top:0}
+main{max-width:760px;margin:auto;padding:16px}
+section{background:white;border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 4px 18px #073b4c09}
+input,button,select{width:100%;padding:14px;margin:6px 0;border-radius:12px;font-size:16px}
+input,select{border:1px solid #b5cbd2;background:#f8fbfc;color:#173c4b}
+button{background:#087f8c;color:white;border:0;cursor:pointer;font-weight:600}
+button:disabled{opacity:.5}
+.secondary{background:#e5f2f4;color:#087f8c}
+p{line-height:1.6}
+small{color:#607d8b;line-height:1.6;display:block}
+label{display:block;margin-top:10px;font-weight:600;font-size:14px}
+.badge{display:inline-block;background:#ffffff22;border-radius:20px;padding:5px 12px;font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{background:#f0f7f8;padding:14px;border-radius:12px}
+.metric span{display:block;font-size:13px;color:#607d8b}
+.metric strong{display:block;font-size:19px;margin-top:7px}
+.gauge{width:180px;height:180px;border-radius:50%;margin:20px auto;display:grid;place-items:center;background:#e4edef}
+.gauge-inner{width:148px;height:148px;border-radius:50%;background:white;display:flex;align-items:center;justify-content:center;flex-direction:column}
+.score{font-size:48px;font-weight:800}
+.center{text-align:center}
+.slot{display:flex;justify-content:space-between;align-items:center;background:#edf6f7;padding:15px;margin:8px 0;border-radius:12px}
+.warning{background:#fff5e3;color:#875718;padding:12px;border-radius:10px;margin:12px 0;font-size:13px;line-height:1.5}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:10px 5px;text-align:center;border-bottom:1px solid #e6eef0}
+.scroll{overflow-x:auto}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600;padding:8px 0}
+footer{text-align:center;padding:15px}
+</style>
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Ça Mord ?">
+</head>
+<body>
+<header>
+<span class="badge">VERSION EXPÉRIMENTALE 0.9.2</span>
+<h1>🎣 Ça Mord ?</h1>
+<p>Préparez votre prochaine sortie de pêche</p>
+</header>
+
+<main>
+<section>
+<h2>📍 Votre lieu de pêche</h2>
+<label for="secteurRapide">Secteurs de pêche — Hérault</label>
+<select id="secteurRapide" onchange="secteurRapideChoisir(this.value)">
+<option value="">Choisir une commune</option>
+<option>Villeneuve-lès-Maguelone</option>
+<option>Palavas-les-Flots</option>
+<option>Carnon</option>
+<option>Frontignan</option>
+<option>Sète</option>
+</select>
+<small>La recherche propose des lieux à sélectionner. Vérifiez les coordonnées du lieu de pêche exact avant l’analyse.</small>
+<input id="ville" placeholder="Rechercher une commune">
+<button onclick="chercher()">Rechercher</button>
+<select id="lieux" aria-label="Résultats"></select>
+<button class="secondary" onclick="localiser()">📍 Utiliser ma position</button>
+<details>
+<summary>Coordonnées GPS</summary>
+<label for="lat">Latitude</label>
+<input id="lat" type="number" step="any" value="43.5297">
+<label for="lon">Longitude</label>
+<input id="lon" type="number" step="any" value="3.9304">
+</details>
+<label for="poisson">Poisson recherché</label>
+<select id="poisson" onchange="afficher()">
+<option value="loup">Loup / Bar</option>
+<option value="daurade">Daurade royale</option>
+<option value="thon">Thon rouge</option>
+</select>
+<label for="milieu">Milieu de pêche</label>
+<select id="milieu" onchange="afficher()">
+<option value="mer">Mer</option>
+<option value="etang">Étang</option>
+<option value="canal">Canal / Grau</option>
+</select>
+<button id="analyse" onclick="analyser()">Analyser les conditions</button>
+<p id="statut" role="status"></p>
+</section>
+
+<section>
+<h2>📅 Prévisions sur 7 jours</h2>
+<select id="jour" onchange="afficher()"></select>
+</section>
+
+<section>
+<h2>🎯 Indice de pêche</h2>
+<div id="indice">En attente d'analyse.</div>
+</section>
+
+<section>
+<h2>🕐 Créneaux conseillés</h2>
+<div id="creneaux">En attente d'analyse.</div>
+</section>
+
+<section>
+<h2>🌤️ Météorologie</h2>
+<div id="meteo">En attente d'analyse.</div>
+</section>
+
+<section>
+<h2>🌊 Conditions marines</h2>
+<div id="mer">En attente d'analyse.</div>
+</section>
+
+<section>
+<h2>🌙 Soleil et Lune</h2>
+<div id="lune">En attente d'analyse.</div>
+</section>
+
+<section><h2>📈 Évolution des conditions</h2><small>Prévisions horaires du jour sélectionné. Touchez un graphique pour consulter une heure.</small><div id="courbes">En attente d’analyse.</div></section>
+<section>
+<h2>📊 Prévisions heure par heure</h2>
+<div class="scroll" id="heures">En attente d'analyse.</div>
+</section>
+
+
+<section>
+<small>
+Version expérimentale 0.9.2 — Données Open-Meteo et calculs SunCalc.
+Usage non commercial.<br>Aucun compte ni carnet de pêche. Les coordonnées du lieu choisi et les recherches de communes sont transmises à Open-Meteo pour obtenir les prévisions. Le site charge également SunCalc depuis jsDelivr et interroge le SHOM pour les observations de Sète.
+L'indice est une estimation non validée scientifiquement.
+Les données marines ne décrivent pas précisément les étangs et les canaux.
+Ne pas utiliser pour la navigation.
+Consultez les bulletins officiels avant toute sortie en mer.
+Respectez la réglementation de pêche.
+Aucune garantie de capture.
+</small>
+</section>
+<footer><small>🎣 Ça Mord ? — La passion de la pêche</small></footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let M=null,O=null,latitude,longitude;
+const rad=Math.PI/180;
+
+async function json(url){
+ const r=await fetch(url);
+ if(!r.ok)throw Error("Données indisponibles");
+ return r.json();
+}
+
+function direction(v){
+ if(v==null||!Number.isFinite(v))return "Indisponible";
+ const noms=["Nord","Nord-nord-est","Nord-est","Est-nord-est","Est","Est-sud-est","Sud-est","Sud-sud-est","Sud","Sud-sud-ouest","Sud-ouest","Ouest-sud-ouest","Ouest","Ouest-nord-ouest","Nord-ouest","Nord-nord-ouest"];
+ return noms[Math.round(((v%360+360)%360)/22.5)%16];
+}
+
+function dateFR(d){
+ return new Date(d+"T12:00:00Z").toLocaleDateString("fr-FR",{
+ weekday:"long",day:"numeric",month:"long",timeZone:"UTC"
+ });
+}
+
+async function secteurRapideChoisir(nom){
+ if(!nom)return;
+ effacerAnalyse("Sélectionnez le lieu puis lancez une analyse.");
+ $("ville").value=nom;
+ $("lieux").replaceChildren();
+ $("analyse").disabled=true;
+ $("statut").textContent="Recherche...";
+ try{
+  const d=await json(
+   "https://geocoding-api.open-meteo.com/v1/search?count=100&language=fr&countryCode=FR&name="+encodeURIComponent(nom)
+  );
+  const lieux=(d.results||[]).filter(
+   x=>x.country_code==="FR"&&x.admin1==="Occitanie"&&
+   (x.name===nom||(nom==="Carnon"&&x.name==="Carnon-Plage"))
+  );
+  if(!lieux.length)throw Error("Secteur introuvable");
+  for(const x of lieux){
+   $("lieux").add(new Option(
+    x.name+" — Occitanie — France",
+    JSON.stringify([x.latitude,x.longitude])
+   ));
+  }
+    choisir();
+  $("statut").textContent="Lieu sélectionné.";
+ }catch(e){
+  $("lat").value="";
+  $("lon").value="";
+  $("statut").textContent="Recherche impossible. Réessayez.";
+ }finally{
+  $("analyse").disabled=false;
+ }
+}
+
+async function chercher(){
+ effacerAnalyse("Sélectionnez le lieu puis lancez une analyse.");
+ $("lat").value=""; $("lon").value=""; $("lieux").replaceChildren();
+ try{
+ $("statut").textContent="Recherche...";
+ const d=await json("https://geocoding-api.open-meteo.com/v1/search?count=10&language=fr&name="+encodeURIComponent($("ville").value));
+ $("lieux").replaceChildren();
+ for(const x of d.results||[]){
+ $("lieux").add(new Option(
+ [x.name,x.admin1,x.country].filter(Boolean).join(" — "),
+ JSON.stringify([x.latitude,x.longitude])
+ ));
+ }
+ if(!$("lieux").options.length)throw Error("Commune introuvable");
+ choisir();
+ $("statut").textContent="Lieu sélectionné.";
+ }catch(e){$("statut").textContent=e.message}
+}
+
+function choisir(){
+ if(!$("lieux").value)return;
+ effacerAnalyse("Lieu sélectionné : lancez une analyse.");
+ const [a,b]=JSON.parse($("lieux").value);
+ $("lat").value=a;
+ $("lon").value=b;
+}
+$("lieux").onchange=choisir;
+
+function localiser(){
+ if(!navigator.geolocation){
+ $("statut").textContent="Géolocalisation indisponible.";
+ return;
+ }
+ $("statut").textContent="Recherche de votre position...";
+ navigator.geolocation.getCurrentPosition(p=>{
+ $("lat").value=p.coords.latitude.toFixed(5);
+ $("lon").value=p.coords.longitude.toFixed(5);
+ $("ville").value="Ma position";
+ $("lieux").replaceChildren();
+ analyser();
+ },()=>{
+ $("statut").textContent="Position indisponible ou autorisation refusée.";
+ },{enableHighAccuracy:true,timeout:15000});
+}
+
+function effacerAnalyse(message){
+ M=null; O=null;
+ $("jour").replaceChildren();
+ for(const id of ["indice","creneaux","meteo","mer","lune","heures","courbes"]) $(id).textContent=message;
+}
+async function analyser(){
+ if($("analyse").disabled)return;
+ effacerAnalyse("En attente des nouvelles prévisions.");
+ latitude=Number($("lat").value);
+ longitude=Number($("lon").value);
+ if(!$("lat").value||!$("lon").value||
+ !Number.isFinite(latitude)||!Number.isFinite(longitude)||
+ Math.abs(latitude)>90||Math.abs(longitude)>180){
+ effacerAnalyse("Coordonnées invalides : aucune analyse disponible.");
+ $("statut").textContent="Coordonnées invalides.";
+ return;
+ }
+ $("analyse").disabled=true;
+ $("statut").textContent="Récupération des prévisions...";
+ try{
+ const q="latitude="+latitude+"&longitude="+longitude+"&timezone=auto&forecast_days=7";
+ const r=await Promise.allSettled([
+ json("https://api.open-meteo.com/v1/forecast?"+q+"&hourly=temperature_2m,precipitation_probability,pressure_msl,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=sunrise,sunset"),
+ json("https://marine-api.open-meteo.com/v1/marine?"+q+"&hourly=wave_height,wave_direction,sea_surface_temperature,sea_level_height_msl,ocean_current_velocity,ocean_current_direction")
+ ]);
+ M=r[0].status==="fulfilled"?r[0].value:null;
+ O=r[1].status==="fulfilled"?r[1].value:null;
+ $("jour").replaceChildren();
+ const dates=M?.daily?.time||[...new Set((O?.hourly?.time||[]).map(t=>t.slice(0,10)))];
+ for(const d of dates)$("jour").add(new Option(dateFR(d),d));
+ $("statut").textContent=M&&O?"Analyse terminée.":dates.length?"Analyse partielle : certaines données sont indisponibles.":"Prévisions indisponibles.";
+ afficher();
+ }catch(e){
+ effacerAnalyse("Analyse indisponible.");
+ $("statut").textContent="Erreur pendant l'analyse.";
+ }finally{
+ $("analyse").disabled=false;
+ }
+}
+
+function distance(d){
+ if(!d)return Infinity;
+ const a=Math.sin((d.latitude-latitude)*rad/2)**2+
+ Math.cos(latitude*rad)*Math.cos(d.latitude*rad)*
+ Math.sin((d.longitude-longitude)*rad/2)**2;
+ return 6371*2*Math.asin(Math.sqrt(Math.min(1,a)));
+}
+
+function valeur(d,k,t){
+ const i=d?.hourly?.time?.indexOf(t)??-1;
+ if(i<0)return null;
+ const v=d.hourly[k]?.[i];
+ return Number.isFinite(v)?v:null;
+}
+
+function minutes(t){
+ if(!t)return null;
+ const [h,m]=t.slice(11,16).split(":").map(Number);
+ return h*60+m;
+}
+
+// Hypothèses exploratoires, non calibrées sur des captures.
+function evaluation(t){
+ const milieu=$("milieu").value, poisson=$("poisson").value;
+ const v=k=>valeur(M,k,t);
+ const vent=v("wind_speed_10m"), raf=v("wind_gusts_10m"), pluie=v("precipitation_probability");
+ const confort=[vent==null?null:Math.max(0,100-vent*2.5),raf==null?null:Math.max(0,100-raf*1.7),pluie==null?null:100-pluie];
+ const c=confort.every(x=>x!=null)?Math.round(confort.reduce((a,b)=>a+b,0)/3):null;
+ const j=M?.daily?.time?.indexOf(t.slice(0,10))??-1;
+ const lever=minutes(M?.daily?.sunrise?.[j]), coucher=minutes(M?.daily?.sunset?.[j]), h=minutes(t);
+ const jour=h>=lever&&h<=coucher, crep=Math.min(Math.abs(h-lever),Math.abs(h-coucher))<=90;
+ const lumiere=lever==null||coucher==null?null:poisson==="loup"?(crep?80:jour?35:60):poisson==="daurade"?(jour?65:35):(jour?70:25);
+ const i=M?.hourly?.time?.indexOf(t)??-1, ancienne=M?.hourly?.pressure_msl?.[i-3], pression=v("pressure_msl");
+ const tendance=pression==null||!Number.isFinite(ancienne)?null:Math.max(20,65-Math.abs(pression-ancienne)*10);
+ const marine=milieu==="mer"&&distance(O)<=5;
+ // Les variables aquatiques sont comptées dans la couverture, pas notées sans modèle validé.
+ const eau=marine?valeur(O,"sea_surface_temperature",t):null;
+ const courant=marine?valeur(O,"ocean_current_velocity",t):null;
+ const directionCourant=marine?valeur(O,"ocean_current_direction",t):null;
+ const couverture=Math.round([lumiere,tendance,eau,courant,directionCourant,null,null].filter(x=>x!=null).length/7*100);
+ // Les critères inconnus restent neutres : ils ne deviennent pas des bonus.
+ const score=lumiere==null?null:Math.round(50+(lumiere-50)*(poisson==="loup"?.70:.55)+((tendance??50)-50)*.25);
+ return {score,confort:c,couverture,lumiere,tendance,eau,courant,marine};
+}
+function scoreHeure(t){return evaluation(t).score;}
+function detailsLoup(t){
+ const e=evaluation(t);
+ const ligne=(nom,texte)=>'<div class="slot"><span>'+nom+'</span><strong>'+texte+'</strong></div>';
+ return '<h3>Comprendre le meilleur créneau — '+t.slice(11,16)+'</h3>'+ 
+ ligne('Luminosité (hypothèse)',e.lumiere==null?'Indisponible':e.lumiere+'/100')+
+ ligne('Stabilité de la pression (hypothèse)',e.tendance==null?'Indisponible':Math.round(e.tendance)+'/100')+
+ ligne('Température de surface',e.eau==null?'Non exploitable':e.eau.toFixed(1)+' °C')+
+ ligne('Courant marin modélisé',e.courant==null?'Non exploitable':e.courant+' '+(O?.hourly_units?.ocean_current_velocity||''))+
+ ligne('Courant local / turbidité','Non mesurés')+
+ '<small>Seules la luminosité et la stabilité de la pression contribuent actuellement au score. Les valeurs marines sont informatives, non des mesures locales. Aucun bonus pour les données manquantes.</small>';
+}
+
+
+function couleur(s){
+ return s>=70?"#19875c":s>=55?"#d79525":"#ce5656";
+}
+
+function indiceTexte(s){
+ return s>=70?"Conditions plutôt favorables selon nos critères":
+ s>=55?"Conditions mitigées (expérimental)":
+ "Conditions moins favorables (expérimental)";
+}
+
+function metric(n,v){
+ return '<div class="metric"><span>'+n+'</span><strong>'+v+'</strong></div>';
+}
+
+function bloc(d,vars,t){
+ if(!d?.hourly)return "Données indisponibles.";
+ let html='<p>Prévision à 12 h (heure locale)</p><div class="grid">';
+ for(const [k,n] of vars){
+ const v=valeur(d,k,t);
+ let texte=v==null?"Indisponible":
+ k.includes("direction")?direction(v):
+ k==="visibility"?(v/1000).toFixed(1)+" km":
+ v+" "+(d.hourly_units[k]||"");
+ html+=metric(n,texte);
+ }
+ return html+'</div><p><small>Point du modèle à '+distance(d).toFixed(1)+' km du lieu demandé.</small></p>';
+}
+
+function afficherCourbes(date){
+ const root=$("courbes"); root.replaceChildren();
+ const configs=[ [M, "Pression atmosphérique", "hPa", [["pressure_msl","Pression","#087f8c"]]], [M,"Vent et rafales","km/h",[["wind_speed_10m","Vent","#087f8c"],["wind_gusts_10m","Rafales","#c07832"]]], [O,"Niveau marin modélisé","m",[["sea_level_height_msl","Niveau marin","#087f8c"]]] ];
+ for(const [d,title,unit,series] of configs){
+ const box=document.createElement('div'); box.style.marginTop='22px'; root.append(box);
+ const h=document.createElement('h3'); h.textContent=title; box.append(h);
+ if(title.startsWith('Niveau')){
+ if($('milieu').value!=='mer'||!O){box.append('Données marines locales non exploitables.');continue;}
+ const note=document.createElement('p');note.className=distance(O)>5?'warning':'';
+ note.textContent='Point du modèle à '+distance(O).toFixed(1)+' km du lieu demandé.'+(distance(O)>5?' Prévision au large, non représentative du lieu exact et exclue de l’analyse locale.':'');box.append(note);
+ }
+ const times=(d?.hourly?.time||[]).filter(t=>t.startsWith(date));
+ const rows=times.map(t=>series.map(([k])=>valeur(d,k,t)));
+ const vals=rows.flat().filter(Number.isFinite);
+ if(!vals.length){box.append('Données indisponibles.');continue;}
+ let lo=Math.min(...vals),hi=Math.max(...vals); const pad=Math.max((hi-lo)*.12,unit==='m'?.02:1);lo-=pad;hi+=pad;if(unit==='km/h'){lo=Math.max(0,lo);hi=Math.max(lo+1,hi);}
+ const x=i=>48+284*i/Math.max(1,times.length-1), y=v=>145-120*(v-lo)/(hi-lo);
+ const legend=document.createElement('div');legend.style.cssText='display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:8px 0';for(const [,label,color] of series){const item=document.createElement('span');item.style.color=color;item.textContent='━ '+label+' ('+unit+')';legend.append(item);}box.append(legend);
+ let svg='<svg viewBox="0 0 360 180" style="width:100%;display:block;touch-action:pan-y" role="img" aria-label="'+title+'">';
+ svg+=`<text x="5" y="12" font-size="10" fill="#607d8b">${unit}</text>`;
+ for(let j=0;j<4;j++){const v=lo+(hi-lo)*j/3, yy=y(v);svg+=`<line x1="48" x2="332" y1="${yy}" y2="${yy}" stroke="#dce6e8"/><text x="43" y="${yy+4}" text-anchor="end" font-size="10" fill="#607d8b">${v.toFixed(unit==='m'?2:1)}</text>`;}
+ times.forEach((t,i)=>{if(i%6===0||i===times.length-1)svg+=`<text x="${x(i)}" y="165" text-anchor="middle" font-size="10" fill="#607d8b">${t.slice(11,16)}</text>`;});
+ series.forEach(([k,label,color],j)=>{let path='',active=false;rows.forEach((r,i)=>{if(!Number.isFinite(r[j])){active=false;return;}path+=(active?' L':' M')+x(i)+' '+y(r[j]);active=true;});svg+=`<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`;});
+ svg+='<line class="cursor" x1="48" x2="48" y1="20" y2="145" stroke="#607d8b" stroke-dasharray="3 3"/></svg>';
+ const graph=document.createElement('div');graph.innerHTML=svg;box.append(graph);
+ const info=document.createElement('small');box.append(info);
+ const select=document.createElement('input');select.type='range';select.min=0;select.max=times.length-1;select.value=0;select.setAttribute('aria-label','Heure — '+title);box.append(select);
+ function update(i){select.value=i;const line=graph.querySelector('.cursor');line.setAttribute('x1',x(i));line.setAttribute('x2',x(i));info.textContent=times[i].slice(11,16)+' — '+series.map(([k,l],j)=>l+' : '+(Number.isFinite(rows[i][j])?rows[i][j]+' '+unit:'—')).join(' · ');}
+ select.addEventListener('input',()=>update(Number(select.value)));graph.querySelector('svg').addEventListener('click',e=>{const r=e.currentTarget.getBoundingClientRect();update(Math.max(0,Math.min(times.length-1,Math.round(((e.clientX-r.left)/r.width*360-48)/284*(times.length-1)))));});update(0);
+ if(title.startsWith('Niveau')){const note=document.createElement('small');note.textContent='Prévision du niveau marin par rapport au niveau moyen, pas une marée officielle ni une mesure du SHOM.';box.append(note);}
+ }
+}
+
+function afficher(){
+ const date=$("jour").value;
+ if(!date){
+ $("courbes").textContent="Données indisponibles.";
+ for(const id of ["indice","creneaux","meteo","mer","lune","heures"])
+ $(id).textContent="Données indisponibles.";
+ return;
+ }
+ afficherCourbes(date);
+ const heure=date+"T12:00";
+ const milieu=$("milieu").value;
+ const poisson=$("poisson").value;
+
+ $("meteo").innerHTML=bloc(M,[
+ ["temperature_2m","Température"],
+ ["wind_speed_10m","Vent"],
+ ["wind_direction_10m","Direction du vent"],
+ ["wind_gusts_10m","Rafales"],
+ ["pressure_msl","Pression"],
+ ["cloud_cover","Nuages"],
+ ["precipitation_probability","Risque de pluie"],
+ ["visibility","Visibilité"]
+ ],heure);
+
+ $("mer").innerHTML=bloc(O,[
+ ["sea_surface_temperature","Température de l'eau"],
+ ["wave_height","Hauteur des vagues"],
+ ["wave_direction","Direction des vagues"],
+ ["ocean_current_velocity","Vitesse du courant"],
+ ["ocean_current_direction","Direction du courant"],
+ ["sea_level_height_msl","Niveau de la mer"]
+ ],heure);
+
+ if(milieu!=="mer"){
+ $("mer").innerHTML+='<div class="warning">Ces données concernent la mer et non votre étang ou canal. Elles sont exclues de l’indice.</div>';
+ }else if(distance(O)>5){
+ $("mer").innerHTML+='<div class="warning">Données marines absentes ou éloignées de plus de 5 km. Elles sont exclues de l’indice.</div>';
+ }
+
+ const heures=(M?.hourly?.time||[]).filter(t=>t.startsWith(date));
+ const zoneLocale=M?.timezone||O?.timezone||"UTC";
+ const parties=new Intl.DateTimeFormat("en-CA",{timeZone:zoneLocale,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+ const p=k=>parties.find(x=>x.type===k).value;
+ const maintenant=p("year")+"-"+p("month")+"-"+p("day")+"T"+p("hour")+":"+p("minute");
+ const scores=heures.filter(t=>t>=maintenant).map(t=>({t,s:scoreHeure(t)})).filter(x=>x.s!=null);
+ const classes=[...scores].sort((a,b)=>b.s-a.s||a.t.localeCompare(b.t));
+
+ if(poisson==="thon"&&milieu!=="mer"){
+ $("indice").textContent="Sélectionnez le milieu mer pour le thon rouge.";
+ $("creneaux").textContent="Milieu incompatible.";
+ }else if(classes.length){
+ const moyenne=classes[0].s;
+ const meilleur=classes[0].t;
+ const c=couleur(moyenne);
+ $("indice").innerHTML=
+ '<div class="gauge" style="background:conic-gradient('+c+' '+moyenne+'%,#e4edef 0)">'+
+ '<div class="gauge-inner"><span class="score">'+moyenne+'</span><small>sur 100</small></div></div>'+
+ '<h3 class="center" style="color:'+c+'">'+indiceTexte(moyenne)+'</h3>'+
+ '<small class="center">Meilleur potentiel parmi les heures à venir. Indice expérimental, pas une probabilité de capture.</small>'+
+ '<div class="grid">'+metric('Meilleure heure',meilleur.slice(11,16))+metric('Confort à cette heure',(evaluation(meilleur).confort??'—')+'/100')+metric('Vent prévu',(valeur(M,'wind_speed_10m',meilleur)??'—')+' km/h')+metric('Couverture des données',evaluation(meilleur).couverture+' %')+'</div>'+
+  '<div class="warning">Le courant local, la turbidité et les poissons fourrage ne sont pas prévus. La couverture ne mesure pas la précision. Cet indice ne constitue pas un avis de sécurité maritime.</div>';
+
+   if(poisson==="loup") $("indice").innerHTML+=detailsLoup(classes[0].t);
+const meilleurs=[];
+ for(const x of classes){
+ if(meilleurs.every(y=>Math.abs(minutes(y.t)-minutes(x.t))>=120)){
+ meilleurs.push(x);
+ }
+ if(meilleurs.length===3)break;
+ }
+ $("creneaux").innerHTML=meilleurs.map((x,i)=>
+ '<div class="slot"><strong>'+(i+1)+'. '+x.t.slice(11,16)+'</strong><strong style="color:'+couleur(x.s)+'">'+x.s+'/100</strong></div>'
+ ).join("")+'<small>Heures à venir les mieux classées selon nos critères expérimentaux. Vérifiez le vent, les vagues et les bulletins officiels avant de partir.</small>';
+ }else{
+ $("indice").textContent="Aucun créneau restant ou données insuffisantes. Choisissez un autre jour.";
+ $("creneaux").textContent="Données insuffisantes.";
+ }
+
+ let tableau="<table><thead><tr><th>Heure</th><th>Vent km/h</th><th>Pression hPa</th><th>Vagues m</th><th>Potentiel</th><th>Confort</th><th>Données</th></tr></thead><tbody>";
+ for(const t of heures){
+ const s=poisson==="thon"&&milieu!=="mer"?null:scoreHeure(t);
+ tableau+="<tr><td>"+t.slice(11,16)+"</td>"+
+ "<td>"+(valeur(M,"wind_speed_10m",t)??"—")+"</td>"+
+ "<td>"+(valeur(M,"pressure_msl",t)??"—")+"</td>"+
+ "<td>"+(milieu==="mer"&&distance(O)<=5?(valeur(O,"wave_height",t)??"—"):"—")+"</td>"+
+ '<td style="font-weight:bold;color:'+(s==null?"#607d8b":couleur(s))+'">'+(s??"—")+"</td><td>"+(evaluation(t).confort??"—")+"</td><td>"+evaluation(t).couverture+" %</td></tr>";
+ }
+ $("heures").innerHTML=heures.length?tableau+"</tbody></table>":"Données indisponibles.";
+
+ if(!window.SunCalc){
+ $("lune").textContent="Calcul astronomique indisponible.";
+ return;
+ }
+ const zone=M?.timezone||O?.timezone||"UTC";
+ const f=new Intl.DateTimeFormat("fr-FR",{timeZone:zone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+ const dayFormat=new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"});
+ const debut=new Date(date+"T00:00:00Z");
+ const l=SunCalc.getMoonIllumination(new Date(debut.getTime()+12*3600000));
+ const phases=["Nouvelle lune","Premier croissant","Premier quartier","Gibbeuse croissante","Pleine lune","Gibbeuse décroissante","Dernier quartier","Dernier croissant"];
+ const icones=["🌑","🌒","🌓","🌔","🌕","🌖","🌗","🌘"];
+ const phase=Math.round(l.phase*8)%8;
+ const evenements={rise:[],set:[]};
+ for(let j=-1;j<=1;j++){
+ const t=new Date(debut.getTime()+j*86400000);
+ const h=SunCalc.getMoonTimes(t,latitude,longitude,true);
+ for(const k of ["rise","set"]){
+ if(h[k]){
+ const parts=dayFormat.formatToParts(h[k]);
+ const part=n=>parts.find(p=>p.type===n)?.value;
+ const d=part("year")+"-"+part("month")+"-"+part("day");
+ if(d===date)evenements[k].push(f.format(h[k]));
+ }
+ }
+ }
+ const i=M?.daily?.time.indexOf(date)??-1;
+ $("lune").innerHTML=
+ '<div class="center" style="font-size:64px">'+icones[phase]+'</div>'+
+ '<h3 class="center">'+phases[phase]+'</h3>'+
+ '<p class="center">Illumination : '+Math.round(l.fraction*100)+' %</p>'+
+ '<div class="grid">'+
+ metric("Lever du soleil",M?.daily?.sunrise?.[i]?.slice(11)||"Indisponible")+
+ metric("Coucher du soleil",M?.daily?.sunset?.[i]?.slice(11)||"Indisponible")+
+ metric("Lever de la Lune",evenements.rise.join(", ")||"Indisponible")+
+ metric("Coucher de la Lune",evenements.set.join(", ")||"Indisponible")+
+ '</div>';
+}
+
+</script>
+  <script>
+(function(){
+const bloc = document.createElement("section");
+bloc.style.maxWidth = "728px";
+bloc.style.margin = "16px auto";
+bloc.style.padding = "20px";
+bloc.innerHTML = `
+<h2>🌊 Niveau de la mer — Sète</h2>
+<p>Mesures réelles du marégraphe du SHOM.</p>
+<div id="shomEtat">Chargement des mesures...</div>
+<div id="shomResultat"></div>
+<svg id="shomGraphique" viewBox="0 0 340 190"
+style="width:100%;height:auto;margin-top:15px;"
+role="img" aria-label="Evolution du niveau de la mer"></svg>
+<button id="shomActualiser">Actualiser les mesures</button>
+<small style="margin-top:12px;">
+Source : SHOM — station 250, Sète.<br>
+Ces observations concernent le port de Sète.
+Elles ne mesurent pas directement les courants
+dans les canaux, graus et étangs voisins.
+</small>
+`;
+const pied = document.querySelector("footer");
+if(pied){
+pied.before(bloc);
+}else{
+document.body.appendChild(bloc);
+}
+
+const etat = document.getElementById("shomEtat");
+const resultat = document.getElementById("shomResultat");
+const graphique = document.getElementById("shomGraphique");
+const bouton = document.getElementById("shomActualiser");
+
+async function chargerSHOM(){
+bouton.disabled = true;
+etat.textContent = "Chargement des mesures...";
+resultat.innerHTML = "";
+graphique.innerHTML = "";
+graphique.style.display = "";
+
+try{
+const fin = new Date();
+const debut = new Date(fin.getTime() - 3 * 3600000);
+
+const format = d => d.toISOString().slice(0,19) + "Z";
+
+const url =
+"https://services.data.shom.fr/maregraphie/observation/json/250" +
+"?sources=1" +
+"&dtStart=" + encodeURIComponent(format(debut)) +
+"&dtEnd=" + encodeURIComponent(format(fin));
+
+const reponse = await fetch(url);
+
+if (!reponse.ok) {
+  throw new Error("HTTP " + reponse.status);
+}
+
+const json = await reponse.json();
+const mesures = (json.data || [])
+.filter(x => x.value !== null &&
+x.value !== "" &&
+Number.isFinite(Number(x.value)) &&
+typeof x.timestamp === "string")
+.map(x => ({
+v:Number(x.value),
+t:Date.parse(x.timestamp.replace(/\//g,"-").replace(" ","T")+"Z")
+}))
+.filter(x => Number.isFinite(x.t))
+.sort((a,b) => a.t-b.t);
+
+if(mesures.length < 2){
+throw new Error("Mesures insuffisantes");
+}
+
+const derniere = mesures[mesures.length-1];
+const recentes = mesures.filter(
+x => x.t >= derniere.t-3*3600000
+);
+
+const moyenne = a =>
+a.reduce((s,x)=>s+x.v,0)/a.length;
+
+const mesuresFin = recentes.filter(
+x => x.t >= derniere.t-10*60000
+);
+
+const mesuresDebut = recentes.filter(
+x => x.t >= derniere.t-70*60000 &&
+x.t <= derniere.t-50*60000
+);
+
+let tendance = "Indéterminée";
+let couleur = "#607d8b";
+let variation = "Indisponible";
+
+if(mesuresDebut.length >= 3 && mesuresFin.length >= 3){
+const delta = moyenne(mesuresFin)-moyenne(mesuresDebut);
+variation = (delta*100).toFixed(1)+" cm";
+
+if(delta > 0.02){
+tendance = "↗ Niveau en hausse";
+couleur = "#087f8c";
+}else if(delta < -0.02){
+tendance = "↘ Niveau en baisse";
+couleur = "#d97706";
+}else{
+tendance = "→ Niveau relativement stable";
+}
+}
+
+const heure = new Date(derniere.t)
+.toLocaleString("fr-FR",{
+timeZone:"Europe/Paris"
+});
+
+const age = Date.now()-derniere.t;
+etat.textContent = age > 30*60000
+? "⚠ Dernière mesure datant de plus de 30 minutes."
+: "✓ Mesures reçues";
+
+resultat.innerHTML = `
+<div class="grid">
+<div class="metric">
+<span>Dernière hauteur mesurée</span>
+<strong>${derniere.v.toFixed(2)} m</strong>
+</div>
+<div class="metric">
+<span>Variation sur environ 1 heure</span>
+<strong>${variation}</strong>
+</div>
+</div>
+<h3 style="color:${couleur};text-align:center;">
+${tendance}
+</h3>
+<small>Dernière mesure : ${heure}</small>
+`;
+
+if(recentes.length >= 2){
+const valeurs = recentes.map(x=>x.v);
+const mini = Math.min(...valeurs)-0.02;
+const maxi = Math.max(...valeurs)+0.02;
+const premier = recentes[0].t;
+const duree = Math.max(1,derniere.t-premier);
+
+const points = recentes.map(x=>{
+const px = 45+(x.t-premier)/duree*280;
+const py = 145-(x.v-mini)/(maxi-mini)*120;
+return px.toFixed(1)+","+py.toFixed(1);
+}).join(" ");
+
+let lignes = "";
+for(let i=0;i<=4;i++){
+const y = 25+i*30;
+const val = maxi-(maxi-mini)*i/4;
+lignes += `
+<line x1="45" y1="${y}" x2="325" y2="${y}"
+stroke="#dce8eb"/>
+<text x="39" y="${y+4}" text-anchor="end"
+font-size="10" fill="#607d8b">
+${val.toFixed(2)}
+</text>`;
+}
+
+const formatHeure = t => new Date(t)
+.toLocaleTimeString("fr-FR",{
+timeZone:"Europe/Paris",
+hour:"2-digit",minute:"2-digit"
+});
+
+graphique.innerHTML = `
+${lignes}
+<polyline points="${points}" fill="none"
+stroke="#087f8c" stroke-width="2.5"
+stroke-linejoin="round"/>
+<text x="5" y="12" font-size="10"
+fill="#607d8b">m</text>
+<text x="45" y="165" font-size="10"
+fill="#607d8b">${formatHeure(premier)}</text>
+<text x="325" y="165" text-anchor="end"
+font-size="10" fill="#607d8b">
+${formatHeure(derniere.t)}</text>
+<text x="185" y="185" text-anchor="middle"
+font-size="11" fill="#607d8b">
+Dernières observations disponibles
+</text>`;
+}
+
+}catch(e){
+etat.textContent = "Erreur SHOM : " + e.message;
+graphique.style.display = "none";
+}finally{
+bouton.disabled = false;
+}
+}
+
+bouton.addEventListener("click",chargerSHOM);
+chargerSHOM();
+})();
+</script></body>
+</html>
