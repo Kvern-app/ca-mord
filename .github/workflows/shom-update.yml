@@ -2,10 +2,10 @@ name: Actualisation SHOM
 
 on:
   workflow_dispatch:
-
+  schedule:
+    - cron: '17 6 * * *'
 permissions:
-  contents: read
-
+  contents: write
 jobs:
   shom:
     runs-on: ubuntu-latest
@@ -98,3 +98,19 @@ jobs:
         with:
           name: shom-palavas
           path: shom-palavas.json
+      - name: Enregistrer le JSON dans GitHub
+        uses: actions/checkout@v4
+        with:
+          path: publication
+
+      - name: Publier les donnees SHOM
+        run: |
+          cp shom-palavas.json publication/
+          cd publication
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add shom-palavas.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Actualisation des donnees SHOM"
+            git push
+          fi
