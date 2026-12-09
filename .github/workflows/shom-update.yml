@@ -1,0 +1,27 @@
+name: Actualisation SHOM
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Telecharger les donnees SHOM
+        run: |
+          DATE=$(date -u +%Y%m%d)
+          REF="NIVEAUX_HYCOM2D_R2000_MED-CG"
+          BASE="${REF}_${DATE}.dl"
+          URL="https://services.data.shom.fr/telechargement/oceano/${BASE}/file/${BASE}.zip"
+
+          curl --fail --location --retry 3 "$URL" -o shom.zip
+
+      - name: Verifier le fichier
+        run: |
+          unzip -t shom.zip
+          unzip -l shom.zip
