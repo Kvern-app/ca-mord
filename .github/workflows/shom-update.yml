@@ -18,16 +18,11 @@ jobs:
           REF="NIVEAUX_HYCOM2D_R2000_MED-CG"
           BASE="${REF}_${DATE}.dl"
           URL="https://services.data.shom.fr/telechargement/oceano/${BASE}/file/${BASE}.zip"
-
           curl --fail --location --retry 3 "$URL" -o shom.zip
 
-      - name: Verifier le fichier
+      - name: Extraire les donnees
         run: |
           unzip -t shom.zip
-          unzip -l shom.zip
-
-      - name: Extraire les donnees NetCDF
-        run: |
           unzip -o shom.zip
           gunzip -f *.nc.gz
 
@@ -35,17 +30,71 @@ jobs:
         run: |
           python -m pip install netCDF4 numpy
 
-      - name: Examiner les donnees SHOM
+      - name: Extraire les previsions pour Palavas
         run: |
           python - <<'PY'
           import glob
-          from netCDF4 import Dataset
+          import json
+          import numpy as np
+          from netCDF4 import Dataset, num2date
 
-          fichier = glob.glob("*.nc")[0]
+          with Dataset(glob.glob("*.nc")[0]) as ds:
+              lat = ds.variables["lat"][:]
+              lon = ds.variables["lon"][:]
+              surge = ds.variables["surge"][:]
+              time = ds.variables["time"]
 
-          with Dataset(fichier) as ds:
-              print(ds)
-              for nom, variable in ds.variables.items():
-                  print(nom, variable.dimensions, variable.shape)
-                  print(variable.__dict__)
+              cible_lat = 43.52
+              cible_lon = 3.94
+
+              distance = (
+                  (lat - cible_lat)**2
+                  + ((lon - cible_lon)
+                  * np.cos(np.radians(cible_lat)))**2
+              )
+
+              valide = np.all(
+                  ~np.ma.getmaskarray(surge)
+                  & np.isfinite(surge.filled(np.nan)),
+                  axis=0
+              )
+
+              distance = np.where(valide, distance, np.inf)
+              if not np.isfinite(distance).any():
+                  raise ValueError("Aucun point marin valide")
+
+              y, x = np.unravel_index(
+                  np.argmin(distance), distance.shape
+              )
+
+              dates = num2date(time[:], time.units)
+
+              resultat = {
+                  "source": "SHOM - HYCOM2D",
+                  "lieu": "Palavas-les-Flots",
+                  "latitude": float(lat[y, x]),
+                  "longitude": float(lon[y, x]),
+                  "parametre": "surcote",
+                  "unite": "cm",
+                  "previsions": [
+                      {
+                          "date_utc": d.isoformat() + "Z",
+                          "surcote_cm": round(
+                              float(surge[i, y, x]) * 100, 2
+                          )
+                      }
+                      for i, d in enumerate(dates)
+                  ]
+              }
+
+              with open("shom-palavas.json", "w") as f:
+                  json.dump(resultat, f, indent=2)
+
+              print(json.dumps(resultat, indent=2))
           PY
+
+      - name: Conserver le fichier JSON
+        uses: actions/upload-artifact@v4
+        with:
+          name: shom-palavas
+          path: shom-palavas.json
